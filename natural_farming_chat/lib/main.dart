@@ -232,10 +232,11 @@ class _ChatScreenState extends State<ChatScreen> {
         },
       );
 
-      if (appFlavor == 'qwen35') {
-        // A second CactusLM context can fail on this device/engine. The Qwen3.5
-        // flavor uses the full local tool list when the embedding router is off.
-        print('[TOOL_ROUTER] Skipping embedding model for qwen35 flavor');
+      if (appFlavor == 'qwen35' || appFlavor == 'minicpm47') {
+        // A second CactusLM context can fail on this device/engine. The
+        // locally-staged flavors use the full local tool list when the
+        // embedding router is off.
+        print('[TOOL_ROUTER] Skipping embedding model for $appFlavor flavor');
         setState(() {
           _initProgress = 1.0;
           _initStatus = 'Local tools ready';

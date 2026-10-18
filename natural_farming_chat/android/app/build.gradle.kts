@@ -42,6 +42,12 @@ android {
             versionNameSuffix = "-qwen35"
             manifestPlaceholders["appLabel"] = "Natural Farming Chat (Qwen3.5)"
         }
+        create("minicpm47") {
+            dimension = "model"
+            applicationIdSuffix = ".minicpm47"
+            versionNameSuffix = "-minicpm47"
+            manifestPlaceholders["appLabel"] = "Natural Farming Chat (MiniCPM 4.7)"
+        }
     }
 
     buildTypes {

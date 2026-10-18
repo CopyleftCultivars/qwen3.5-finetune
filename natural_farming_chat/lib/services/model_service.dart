@@ -21,19 +21,34 @@ class ModelService {
   /// Default maximum tokens for completions (increased from 512 to prevent truncation)
   static const int defaultMaxTokens = 2048;
 
-  // Keep the production Qwen3 model and experimental Qwen3.5 bundle isolated
-  // by Android flavor. Qwen3.5 is staged locally until a hosted bundle is set up.
+  // Keep the production Qwen3 model and the experimental, locally-staged
+  // bundles isolated by Android flavor. Qwen3.5 and MiniCPM-V 4.7 are staged on
+  // device until hosted bundles are set up.
   static const String _productionModelSlug =
       'qwen3-nf-distill-v2-cact-int4-ios';
   static const String _qwen35ModelSlug = 'qwen35-combined-cq4';
   static const String _qwen35StagingPath =
       '/data/local/tmp/qwen35-combined-cq4';
+  static const String _minicpm47ModelSlug = 'minicpm47-combined-cq4';
+  static const String _minicpm47StagingPath =
+      '/data/local/tmp/minicpm47-combined-cq4';
   static const String _productionModelDownloadUrl =
       'https://huggingface.co/CopyleftCultivars/localNFchatbot-cactus/resolve/main/qwen3-distill-v2-calibrated-cact-int4-ios.zip';
 
   static bool get _isQwen35Flavor => appFlavor == 'qwen35';
-  static String get modelSlug =>
-      _isQwen35Flavor ? _qwen35ModelSlug : _productionModelSlug;
+  static bool get _isMinicpm47Flavor => appFlavor == 'minicpm47';
+
+  /// Both experimental flavors load a locally-staged Cactus bundle instead of
+  /// downloading the hosted production Qwen3 bundle.
+  static bool get _isLocalBundleFlavor =>
+      _isQwen35Flavor || _isMinicpm47Flavor;
+  static String get _stagingPath =>
+      _isQwen35Flavor ? _qwen35StagingPath : _minicpm47StagingPath;
+  static String get modelSlug => _isQwen35Flavor
+      ? _qwen35ModelSlug
+      : _isMinicpm47Flavor
+      ? _minicpm47ModelSlug
+      : _productionModelSlug;
   static const String systemPrompt = '''
 You are a helpful farming assistant specializing in natural farming practices.
 Answer questions based on the provided context. If you don't know the answer,
@@ -191,21 +206,21 @@ say so honestly. Provide practical, actionable advice when possible.''';
         return;
       }
 
-      // The Qwen3.5 bundle is staged locally until it is hosted. Validate it
-      // before replacing an incomplete private copy.
-      final qwen35StagingFolder = Directory(_qwen35StagingPath);
-      if (_isQwen35Flavor) {
+      // The experimental bundles are staged locally until they are hosted.
+      // Validate the bundle before replacing an incomplete private copy.
+      final stagingFolder = Directory(_stagingPath);
+      if (_isLocalBundleFlavor) {
         for (final requiredPath in [
           'config.txt',
           'vocab.txt',
           'components/manifest.json',
         ]) {
           if (!await File(
-            '${qwen35StagingFolder.path}/$requiredPath',
+            '${stagingFolder.path}/$requiredPath',
           ).exists()) {
             throw ModelServiceException(
-              'Qwen3.5 bundle is missing $requiredPath under '
-              '${qwen35StagingFolder.path}. Stage outputs/qwen35-combined-cactus-cq4 there with adb push.',
+              'Local bundle is missing $requiredPath under '
+              '${stagingFolder.path}. Stage the converted bundle there with adb push.',
             );
           }
         }
@@ -217,9 +232,9 @@ say so honestly. Provide practical, actionable advice when possible.''';
       }
       await modelFolder.create(recursive: true);
 
-      if (_isQwen35Flavor) {
-        await _copyQwen35Bundle(
-          source: qwen35StagingFolder,
+      if (_isLocalBundleFlavor) {
+        await _copyStagedBundle(
+          source: stagingFolder,
           destination: modelFolder,
           onProgress: onProgress,
         );
@@ -287,7 +302,7 @@ say so honestly. Provide practical, actionable advice when possible.''';
     }
   }
 
-  Future<void> _copyQwen35Bundle({
+  Future<void> _copyStagedBundle({
     required Directory source,
     required Directory destination,
     required void Function(double progress, String status) onProgress,
@@ -302,7 +317,7 @@ say so honestly. Provide practical, actionable advice when possible.''';
 
     if (!files.any((file) => file.path.endsWith('.weights'))) {
       throw ModelServiceException(
-        'Qwen3.5 bundle has no .weights files under ${source.path}.',
+        'Local bundle has no .weights files under ${source.path}.',
       );
     }
 
@@ -325,7 +340,7 @@ say so honestly. Provide practical, actionable advice when possible.''';
       copiedBytes += fileBytes;
       onProgress(
         totalBytes == 0 ? 1.0 : copiedBytes / totalBytes,
-        'Copied ${copiedBytes ~/ (1024 * 1024)} MB of the Qwen3.5 model...',
+        'Copied ${copiedBytes ~/ (1024 * 1024)} MB of the local model...',
       );
     }
   }
