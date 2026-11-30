@@ -53,6 +53,11 @@ def main() -> int:
         str(args.adapter), local_files_only=True, trust_remote_code=True
     )
     processor.save_pretrained(str(args.output))
+
+    from fix_mtp_config import drop_missing_mtp_layers
+
+    if drop_missing_mtp_layers(args.output):
+        print("set mtp_num_hidden_layers to 0: the merged weights have no MTP layer", flush=True)
     print(f"merged adapter saved to {args.output.resolve()}", flush=True)
     return 0
 
