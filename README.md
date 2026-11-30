@@ -182,5 +182,21 @@ uses `--weights-only`: its current local toolchain emits CQ weights while the
 graph builder is being rewritten, so this conversion does not produce a
 runnable bundle for the Flutter app or Pixel 7.
 
+## Export a merged model to GGUF
+
+For llama.cpp, Ollama and other GGUF runtimes, convert the merged model and check that the
+file loads:
+
+```bash
+LLAMA_CPP_DIR=~/llama.cpp ./scripts/export_qwen35_gguf.sh outputs/qwen35-combined-merged
+```
+
+The default is Q8_0 (about 2 GB). Set `GGUF_QUANT=Q4_K_M` (or another llama-quantize type)
+for a smaller file. The script first runs `scripts/fix_mtp_config.py`: Qwen3.5-2B has one
+multi-token-prediction layer, the merge drops its weights but used to keep
+`mtp_num_hidden_layers: 1` in `config.json`, and llama.cpp then fails to load the GGUF with
+`missing tensor blk.24.attn_norm.weight`. The merge script now writes 0 itself, and the
+export fixes models merged before that change.
+
 The completed training, conversion, and ladder results are recorded in
 [`results/QWEN35_COMBINED_RUN_2026-10-09.md`](results/QWEN35_COMBINED_RUN_2026-10-09.md).
